@@ -12,7 +12,7 @@ class FactorError(Exception):
 
 class Factor:
     __MIN_NAME_LEN: int = 1
-    __MAX_NAME_LEN: int = 30
+    __MAX_NAME_LEN: int = 100
 
     @classmethod
     def __check_name(cls, name: str) -> None:

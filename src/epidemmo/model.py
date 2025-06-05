@@ -807,7 +807,7 @@ class EpidemicModel:
         ax.stackplot(result_df.index, *result_df[stage_names].to_numpy().T,
                      colors=[colors[s] for s in stage_names], labels=[f'Прогноз «{s}»' for s in stage_names])
 
-        ax.set_title(self._name)
+        # ax.set_title(self._name)
         ax.set_ylabel('вероятность')
         ax.set_xlabel('время')
         ax.grid()
@@ -841,7 +841,7 @@ class EpidemicModel:
         for sname in df.columns:
             p = ax.plot(df[sname], label=labels[sname].strip().strip(','), color=colors[sname])
 
-        ax.set_title(name)
+        # ax.set_title(name)
         ax.set_xlabel('Время')
         ax.set_ylabel(ylabel)
         ax.grid()
