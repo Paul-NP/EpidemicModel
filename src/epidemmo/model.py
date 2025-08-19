@@ -15,6 +15,7 @@ from .flow import Flow
 from .stage import Stage
 from .factor import Factor
 
+from joblib import Parallel
 
 class ModelError(Exception):
     pass
@@ -156,7 +157,6 @@ class EpidemicModel:
             raise ModelError('delta must be int >= 1')
 
         duration = (duration - 1) * delta + 1
-
         self._result_flows = None
         self._result_factors = None
         self._confidence = None
@@ -217,14 +217,18 @@ class EpidemicModel:
             self._result_flows = self._result_flows[1:]
             self._result_factors = self._result_factors[1:]
 
-    def _several_stoch_starts(self, count: int, flows_cis: bool = False) -> tuple[np.ndarray, np.ndarray]:
-        all_results = np.zeros((count, self._duration, len(self._stage_starts)), dtype=np.float64)
-        all_results[:, 0, :] = self._stage_starts
-        flows_results = None
-        if flows_cis:
-            flows_results = np.full((count, self._duration, len(self._flow_names)), -1, dtype=np.float64)
-            # flows_results = np.zeros((count, self._duration, len(self._flow_names)), dtype=np.float64)
 
+    def _full_stoch_run(self, flows_cis: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        self._result = np.zeros((self._duration, len(self._stage_starts)), dtype=np.float64)
+        self._result[0] = self._stage_starts
+
+        if flows_cis:
+            self._result_flows = np.full((self._duration, len(self._flow_names)), -1, dtype=np.float64)
+        self._prepare()
+        self._stoch_run()
+        return self._result, self._result_flows
+
+    def _several_stoch_starts(self, count: int, flows_cis: bool = False) -> tuple[np.ndarray, np.ndarray]:
         self._full_step_seq: list[Callable] = []
         if self._dynamic_factors:
             self._full_step_seq.append(self._update_dynamic_factors)
@@ -238,19 +242,58 @@ class EpidemicModel:
         if flows_cis:
             self._full_step_seq.append(self._save_flows_results)
 
-        for i in range(count):
-            if i % 100 == 0 and i > 0:
-                print(f'Совершено {i} стохастических запусков.')
-            self._result = all_results[i]
-            if flows_cis:
-                self._result_flows = flows_results[i]
-            self._prepare()
-            self._stoch_run()
-        print(f'Совершено {count} стохастических запусков.')
+        if count < 30:
+            print(f'Последовательный запуск {count} стохастических запусков...')
+            all_res = [self._full_stoch_run(flows_cis) for i in range(count)]
+        else:
+            print(f'Параллельный запуск {count} стохастических запусков...')
+            tasks = ((EpidemicModel._full_stoch_run, (self, flows_cis), {}) for i in range(count))
+            all_res = Parallel(n_jobs=-1)(tasks)
+        all_results = np.array([r[0] for r in all_res])
+        flows_results = None
         if flows_cis:
+            flows_results = np.array([r[1] for r in all_res])
             flows_results = flows_results[:, 1:, :]
 
+        print(f'Совершено {count} стохастических запусков.')
+
         return all_results, flows_results
+
+    # def _several_stoch_starts(self, count: int, flows_cis: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    #     all_results = np.zeros((count, self._duration, len(self._stage_starts)), dtype=np.float64)
+    #     all_results[:, 0, :] = self._stage_starts
+    #     flows_results = None
+    #     if flows_cis:
+    #         flows_results = np.full((count, self._duration, len(self._flow_names)), -1, dtype=np.float64)
+    #         # flows_results = np.zeros((count, self._duration, len(self._flow_names)), dtype=np.float64)
+    #
+    #     self._full_step_seq: list[Callable] = []
+    #     if self._dynamic_factors:
+    #         self._full_step_seq.append(self._update_dynamic_factors)
+    #         if not self._relativity_factors:
+    #             self._full_step_seq.append(self._correct_not_rel_factors)
+    #         self._full_step_seq.append(self._prepare_factors_matrix)
+    #
+    #     self._full_step_seq.append(self._stoch_step)
+    #     self._full_step_seq.append(self._result_shift)
+    #
+    #     if flows_cis:
+    #         self._full_step_seq.append(self._save_flows_results)
+    #
+    #     for i in range(count):
+    #         if i % 100 == 0 and i > 0:
+    #             print(f'Совершено {i} стохастических запусков.')
+    #         self._result = all_results[i]
+    #         if flows_cis:
+    #             self._result_flows = flows_results[i]
+    #         self._prepare()
+    #         self._stoch_run()
+    #     print(f'Совершено {count} стохастических запусков.')
+    #     if flows_cis:
+    #         flows_results = flows_results[:, 1:, :]
+    #
+    #     return all_results, flows_results
+
 
     def get_stoch_variants(self, duration: int, num_starts: int) -> tuple[np.ndarray, np.ndarray]:
         """
@@ -399,7 +442,7 @@ class EpidemicModel:
     def _fast_run(self):
         for step in range(1, self._duration):
             pr = self._result[step - 1]
-            self._induction * self._iflow_weights
+            # self._induction * self._iflow_weights
             self._flows_probabs[self._induction_mask] = 1 - ((1 - self._induction * self._iflow_weights) ** pr).prod(axis=1)
 
             for st_i in range(len(self._stage_starts)):
@@ -434,7 +477,6 @@ class EpidemicModel:
                 # распределим (вычтем) этот избыток из всех потоков пропорционально значениям потоков
                 excess = flows_sum - self._result[step][st_i]
                 flow_values = flow_values - flow_values / flows_sum * excess
-            self._flows_values[self._outputs[:, st_i]] = flow_values
         changes = self._flows_values @ self._targets - self._flows_values @ self._outputs
         self._result[step] += changes
 
@@ -468,12 +510,14 @@ class EpidemicModel:
             return pd.DataFrame()
         return pd.DataFrame(self._first_by_delta(self._result_factors), columns=[fa.name for fa in self._factors])
 
-    def _get_flows_df(self) -> pd.DataFrame:
+    def _get_flows_df(self, as_probability: bool = False) -> pd.DataFrame:
         if self._result_flows is None:
             print('Warning: результаты по потокам должны быть сохранены во время моделирования')
             return pd.DataFrame()
         flows = pd.DataFrame(self._sum_by_delta(self._result_flows), columns=self._flow_names)
         flows.fillna(0, inplace=True)
+        if as_probability:
+            flows = self._df_as_probability(flows)
         return flows
 
     def _get_full_df(self) -> pd.DataFrame:
@@ -586,8 +630,8 @@ class EpidemicModel:
         """
         return self._get_conf_flows_df()
 
-    def print_result_table(self) -> None:
-        print(self._get_table(self._get_result_df()))
+    def print_result_table(self, as_probability: bool = False) -> None:
+        print(self._get_table(self._get_result_df(as_probability)))
 
     def print_factors_table(self) -> None:
         print(self._get_table(self._get_factors_df()))
@@ -610,7 +654,7 @@ class EpidemicModel:
                      float_format=f'%.{self.__len_float}f', index_label='step')
 
     def write_results(self, floating_point='.', delimiter=',', path: str = '',
-                      write_flows: bool = False, write_factors: bool = False) -> None:
+                      write_flows: bool = False, write_factors: bool = False, as_probability: bool = False) -> None:
         """
         Сохраняет результаты модели в csv-файл
         :param floating_point: десятичная точка
@@ -625,12 +669,12 @@ class EpidemicModel:
         current_time = datetime.today().strftime('%d_%b_%y_%H-%M-%S')
         filename = f'{path}{self._name}_result_{current_time}.csv'
 
-        tables = [self._get_result_df()]
+        tables = [self._get_result_df(as_probability=as_probability)]
         if write_flows:
             if self._result_flows is None:
                 print('Warning: Results for flows should be saved while model is running')
             else:
-                tables.append(self._get_flows_df())
+                tables.append(self._get_flows_df(as_probability=as_probability))
         if write_factors:
             if self._result_factors is None:
                 print('Warning: Results for factors should be saved while model is running')
@@ -778,6 +822,10 @@ class EpidemicModel:
         :param draw_cis: Рисовать ли доверительные интервалы.
         :return: Axes на котором будет построен график.
         """
+        if self._result_flows is None:
+            raise ModelError('Результаты по потокам должны быть сохранены во время моделирования')
+
+
         ax = self._prepare_plot_args(ax, draw_cis, False)
 
         flow_names = [f for f in args if f in self._flow_names]
