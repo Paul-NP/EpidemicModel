@@ -6,9 +6,8 @@ import pandas as pd
 from itertools import product
 
 from matplotlib import pyplot as plt
-from matplotlib.pyplot import ylabel
 from prettytable import PrettyTable
-from scipy.stats import poisson, alpha
+from scipy.stats import poisson, multinomial
 from datetime import datetime
 
 from .flow import Flow
@@ -259,42 +258,6 @@ class EpidemicModel:
 
         return all_results, flows_results
 
-    # def _several_stoch_starts(self, count: int, flows_cis: bool = False) -> tuple[np.ndarray, np.ndarray]:
-    #     all_results = np.zeros((count, self._duration, len(self._stage_starts)), dtype=np.float64)
-    #     all_results[:, 0, :] = self._stage_starts
-    #     flows_results = None
-    #     if flows_cis:
-    #         flows_results = np.full((count, self._duration, len(self._flow_names)), -1, dtype=np.float64)
-    #         # flows_results = np.zeros((count, self._duration, len(self._flow_names)), dtype=np.float64)
-    #
-    #     self._full_step_seq: list[Callable] = []
-    #     if self._dynamic_factors:
-    #         self._full_step_seq.append(self._update_dynamic_factors)
-    #         if not self._relativity_factors:
-    #             self._full_step_seq.append(self._correct_not_rel_factors)
-    #         self._full_step_seq.append(self._prepare_factors_matrix)
-    #
-    #     self._full_step_seq.append(self._stoch_step)
-    #     self._full_step_seq.append(self._result_shift)
-    #
-    #     if flows_cis:
-    #         self._full_step_seq.append(self._save_flows_results)
-    #
-    #     for i in range(count):
-    #         if i % 100 == 0 and i > 0:
-    #             print(f'Совершено {i} стохастических запусков.')
-    #         self._result = all_results[i]
-    #         if flows_cis:
-    #             self._result_flows = flows_results[i]
-    #         self._prepare()
-    #         self._stoch_run()
-    #     print(f'Совершено {count} стохастических запусков.')
-    #     if flows_cis:
-    #         flows_results = flows_results[:, 1:, :]
-    #
-    #     return all_results, flows_results
-
-
     def get_stoch_variants(self, duration: int, num_starts: int) -> tuple[np.ndarray, np.ndarray]:
         """
         Результаты по стадиям и по потокам для множества стохастических запусков в виде трёхмерных матриц
@@ -469,16 +432,31 @@ class EpidemicModel:
 
         for st_i in range(len(self._stage_starts)):
             self._flows_probabs[self._outputs[:, st_i]] = self._correct_p(self._flows_probabs[self._outputs[:, st_i]])
-            flow_values = self._flows_probabs[self._outputs[:, st_i]] * self._result[step][st_i]
-            flow_values = poisson.rvs(flow_values, size=len(flow_values))
-            flows_sum = flow_values.sum()
-            if flows_sum > self._result[step][st_i]:
-                # находим избыток всех потоков ушедших из стадии st_i
-                # распределим (вычтем) этот избыток из всех потоков пропорционально значениям потоков
-                excess = flows_sum - self._result[step][st_i]
-                flow_values = flow_values - flow_values / flows_sum * excess
+            # way # 1
+            probabs = self._flows_probabs[self._outputs[:, st_i]]
+            probabs = np.append(probabs, 1 - probabs.sum())
+            flow_values = multinomial(int(self._result[step][st_i]), probabs).rvs()[0, :-1]
+
+            # way # 2
+            # flow_values = self._flows_probabs[self._outputs[:, st_i]] * self._result[step][st_i]
+            # flow_values = poisson.rvs(flow_values, size=len(flow_values))
+            # flows_sum = flow_values.sum()
+            # if flows_sum > self._result[step][st_i]:
+            #     # находим избыток всех потоков ушедших из стадии st_i
+            #     # распределим (вычтем) этот избыток из всех потоков пропорционально значениям потоков
+            #     excess = flows_sum - self._result[step][st_i]
+            #     flow_values = flow_values - flow_values / flows_sum * excess
+
             self._flows_values[self._outputs[:, st_i]] = flow_values
-        changes = self._flows_values @ self._targets - self._flows_values @ self._outputs
+
+        increase = 0
+        for fv, tg in zip(self._flows_values, self._targets):
+            increase += multinomial(fv, tg).rvs()[0]
+        changes = increase - self._flows_values @ self._outputs
+
+        # old way
+        # changes = self._flows_values @ self._targets - self._flows_values @ self._outputs
+
         self._result[step] += changes
 
     def _save_additional_results(self, step: int, *args):
