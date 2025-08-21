@@ -31,9 +31,6 @@ class ModelFitter:
         self._mse_history: list[float] = []
         self._duration: int = 0
 
-        self._normalize_coefs: Optional[npt.NDArray] = None
-        self._normalize_shifts: Optional[npt.NDArray] = None
-
     @staticmethod
     def _check_bounds_dict(bounds_dict: dict[str, tuple[float, float]], names: list[str]):
         for name, bounds in bounds_dict.items():
@@ -101,10 +98,6 @@ class ModelFitter:
         self._duration = max(duration1, duration2)
 
         self._interval = interval
-        # window_wide = int(len(self._real_df) / 20)
-        # if window_wide > 1 and self._interval == 1:
-        #     for col in self._real_df.columns:
-        #         self._real_df[col] = uniform_filter1d(self._real_df[col], size=window_wide)
 
         param_start = []
         bounds = []
@@ -112,14 +105,12 @@ class ModelFitter:
         normalize_coefs = []
         normalize_shifts = []
 
-        # for st in filter(lambda s: s['name'] in self._changeable_stages, self._model.stages):
         for st in self._changeable_stages:
             param_start.append(self._model.stages_dict[st])
             bounds.append(self._changeable_stages[st])
             bottom, top = self._changeable_stages[st]
             normalize_coefs.append(1 / (top - bottom))
             normalize_shifts.append(-bottom / (top - bottom))
-        # for fa in filter(lambda f: f['name'] in self._changeable_factors, self._model.factors):
         for fa in self._changeable_factors:
             param_start.append(self._model.factors_dict[fa])
             bounds.append(self._changeable_factors[fa])
@@ -127,19 +118,12 @@ class ModelFitter:
             normalize_coefs.append(1 / (top - bottom))
             normalize_shifts.append(-bottom / (top - bottom))
 
-        self._normalize_coefs = np.array(normalize_coefs, dtype=np.float64)
-        self._normalize_shifts = np.array(normalize_shifts, dtype=np.float64)
         param_start = np.array(param_start, dtype=np.float64)
-        # param_start = param_start * self._normalize_coefs + self._normalize_shifts
         self._mse_history = []
         result = opt.minimize(self._get_mse, param_start, method='Nelder-Mead', bounds=bounds)
-        plt.plot(self._mse_history)
-        plt.show()
-        print(f'in fit final MSE: {self._get_mse(result.x)}')
         return result
 
     def _get_mse(self, parameters: npt.NDArray[np.float64]):
-        # parameters = (parameters - self._normalize_shifts) / self._normalize_coefs
         start_stages = {stage_name: parameters[i] for i, stage_name in enumerate(self._changeable_stages)}
         factors = {factor_name: parameters[i] for i, factor_name in
                    enumerate(self._changeable_factors, start=len(self._changeable_stages))}
@@ -149,35 +133,16 @@ class ModelFitter:
         self._model.set_factors(**factors)
 
         self._model.start(self._duration, delta=self._interval, full_save=True)
-        # print(self._model.factors_dict)
-        # print(self._model.stages_dict)
-
         mse_full = 0
-        rmmse_full = 0
-        # r2_lst = []
         if self._real_df is not None:
-            real = self._get_relative(self._real_df)
-            model = self._get_relative(self._model.result_df.head(len(self._real_df))[self._real_df.columns])
+            real = self._real_df
+            model = self._model.result_df.head(len(self._real_df))[self._real_df.columns]
             mse_full += mse(real, model)
-            # rmmse_full += rmse(real, model)
-            # r2_lst.append(r2(real, model))
         if self._real_flow_df is not None:
-            real = self._get_relative(self._real_flow_df)
-            model = self._get_relative(self._model.flows_df.head(len(self._real_flow_df))[self._real_flow_df.columns])
+            real = self._real_flow_df
+            model = self._model.flows_df.head(len(self._real_flow_df))[self._real_flow_df.columns]
             mse_full += mse(real, model)
-            # rmmse_full += rmse(real, model)
-            # r2_lst.append(r2(real, model))
-            # print(f'{r2_lst=}')
 
         self._mse_history.append(mse_full)
-        # r2_mean = np.mean(r2_lst)
-        print(f'MSE in fit: {mse_full}')
-        # print(f'R2 in fit: {r2_mean}')
-        # print(f'RMSE: {rmmse_full}')
+        # print(f'MSE in fit: {mse_full}')
         return mse_full
-        # return -r2_mean
-        # return rmmse_full
-
-    def _get_relative(self, df: pd.DataFrame) -> pd.DataFrame:
-        # return df / df.mean()
-        return df

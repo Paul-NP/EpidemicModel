@@ -477,6 +477,7 @@ class EpidemicModel:
                 # распределим (вычтем) этот избыток из всех потоков пропорционально значениям потоков
                 excess = flows_sum - self._result[step][st_i]
                 flow_values = flow_values - flow_values / flows_sum * excess
+            self._flows_values[self._outputs[:, st_i]] = flow_values
         changes = self._flows_values @ self._targets - self._flows_values @ self._outputs
         self._result[step] += changes
 

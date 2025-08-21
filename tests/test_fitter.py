@@ -20,7 +20,7 @@ def test_fitter_only_factors(beta, gamma):
     new_model.set_factors(beta=0, gamma=0)
     fitter = ModelFitter(new_model)
     fitter.set_changeable_factors({'beta': (0, 1), 'gamma': (0, 1)})
-    fitter.fit(real_data)
+    fitter.fit(real_flows_df=real_data)
 
     beta_pr, gamma_pr = new_model.factors_dict['beta'], new_model.factors_dict['gamma']
     print(beta, beta_pr, gamma, gamma_pr)
@@ -43,7 +43,7 @@ def test_fitter_only_factors_with_interval(beta, gamma, delta):
     new_model.set_factors(beta=0, gamma=0)
     fitter = ModelFitter(new_model)
     fitter.set_changeable_factors({'beta': (0, 1), 'gamma': (0, 1)})
-    fitter.fit(real_data, interval=delta)
+    fitter.fit(real_flows_df=real_data, interval=delta)
 
     beta_pr, gamma_pr = new_model.factors_dict['beta'], new_model.factors_dict['gamma']
     print(beta, beta_pr, gamma, gamma_pr)
