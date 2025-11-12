@@ -628,6 +628,13 @@ class EpidemicModel:
         """
         return self._name
 
+    @name.setter
+    def name(self, name: str) -> None:
+        if isinstance(name, str) and len(name) > 0:
+            self._name = name
+            return
+        raise ModelError('name must be str and not empty')
+
     def _write_table(self, filename: str, table: pd.DataFrame, floating_point='.', delimiter=',') -> None:
         table.to_csv(filename, sep=delimiter, decimal=floating_point,
                      float_format=f'%.{self.__len_float}f', index_label='step')
