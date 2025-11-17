@@ -1,9 +1,6 @@
 from typing import Optional, Literal
-
 import scipy.optimize as opt
-from matplotlib import pyplot as plt
-from scipy.ndimage import uniform_filter1d
-from sklearn.metrics import mean_squared_error as mse, r2_score as r2, root_mean_squared_error as rmse
+from sklearn.metrics import mean_squared_error as mse
 import numpy as np
 import pandas as pd
 import numpy.typing as npt
