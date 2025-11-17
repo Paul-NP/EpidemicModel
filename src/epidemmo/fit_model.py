@@ -102,21 +102,13 @@ class ModelFitter:
         param_start = []
         bounds = []
 
-        normalize_coefs = []
-        normalize_shifts = []
-
         for st in self._changeable_stages:
             param_start.append(self._model.stages_dict[st])
             bounds.append(self._changeable_stages[st])
-            bottom, top = self._changeable_stages[st]
-            normalize_coefs.append(1 / (top - bottom))
-            normalize_shifts.append(-bottom / (top - bottom))
+
         for fa in self._changeable_factors:
             param_start.append(self._model.factors_dict[fa])
             bounds.append(self._changeable_factors[fa])
-            bottom, top = self._changeable_factors[fa]
-            normalize_coefs.append(1 / (top - bottom))
-            normalize_shifts.append(-bottom / (top - bottom))
 
         param_start = np.array(param_start, dtype=np.float64)
         self._mse_history = []
@@ -127,7 +119,6 @@ class ModelFitter:
         start_stages = {stage_name: parameters[i] for i, stage_name in enumerate(self._changeable_stages)}
         factors = {factor_name: parameters[i] for i, factor_name in
                    enumerate(self._changeable_factors, start=len(self._changeable_stages))}
-
 
         self._model.set_start_stages(**start_stages)
         self._model.set_factors(**factors)

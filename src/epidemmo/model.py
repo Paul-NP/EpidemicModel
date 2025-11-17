@@ -295,7 +295,7 @@ class EpidemicModel:
             flows_result = self._sum_by_delta(self._result_flows)
             self._confidence_flows = self._calc_confidence_intervals(flows_results, flows_result, alpha_cis)
 
-    def _calc_shifts(self, stoch_results: np.array, teor_result: np.array) -> np.array:
+    def _calc_shifts(self, stoch_results: np.ndarray, teor_result: np.ndarray) -> np.ndarray:
         diffs_sign = np.sign(np.diff(teor_result, axis=0))
         with_peaks = np.any(diffs_sign > 0, axis=0) & np.any(diffs_sign < 0, axis=0)
         if not np.any(with_peaks):
@@ -318,7 +318,7 @@ class EpidemicModel:
         return shifts
 
     @staticmethod
-    def _align_stoch_results(stoch_results: np.array, shifts: np.array):
+    def _align_stoch_results(stoch_results: np.ndarray, shifts: np.ndarray):
         num_runs, duration, num_lines = stoch_results.shape
         aligned_stoch_results = np.full((num_runs, duration, num_lines), np.nan, dtype=np.float64)
         for st_i in range(num_lines):
@@ -330,7 +330,8 @@ class EpidemicModel:
                 aligned_stoch_results[run_i, start:end, st_i] = rolled[start:end]
         return aligned_stoch_results
 
-    def _get_teor_peaks(self, teor_result: np.array) -> np.array:
+    @staticmethod
+    def _get_teor_peaks(teor_result: np.ndarray) -> np.ndarray:
         diffs_sign = np.sign(np.diff(teor_result, axis=0))
         with_peaks = np.any(diffs_sign > 0, axis=0) & np.any(diffs_sign < 0, axis=0)
         increasings = teor_result[0, :] < teor_result.max(axis=0)
@@ -339,7 +340,7 @@ class EpidemicModel:
         teor_peaks[with_peaks & ~increasings] = teor_result[:, with_peaks & ~increasings].argmin(axis=0)
         return teor_peaks
 
-    def _calc_confidence_peak_interval(self, teor_result: np.array, shifts: np.array, alpha: float):
+    def _calc_confidence_peak_interval(self, teor_result: np.ndarray, shifts: np.ndarray, alpha: float):
         peaks = self._get_teor_peaks(teor_result)
         down_limit = alpha * 100
         up_limit = (1 - alpha) * 100
@@ -360,7 +361,7 @@ class EpidemicModel:
         return confidence
 
     @staticmethod
-    def _calc_confidence_intervals(stoch_results: np.array, mid_result: np.array, alpha_cis: float = 0.05):
+    def _calc_confidence_intervals(stoch_results: np.ndarray, mid_result: np.ndarray, alpha_cis: float = 0.05):
         down_limit = alpha_cis * 100
         up_limit = (1 - alpha_cis) * 100
         num_runs, duration, num_stages = stoch_results.shape
@@ -437,25 +438,12 @@ class EpidemicModel:
             probabs = np.append(probabs, 1 - probabs.sum())
             flow_values = multinomial(int(self._result[step][st_i]), probabs).rvs()[0, :-1]
 
-            # way # 2
-            # flow_values = self._flows_probabs[self._outputs[:, st_i]] * self._result[step][st_i]
-            # flow_values = poisson.rvs(flow_values, size=len(flow_values))
-            # flows_sum = flow_values.sum()
-            # if flows_sum > self._result[step][st_i]:
-            #     # находим избыток всех потоков ушедших из стадии st_i
-            #     # распределим (вычтем) этот избыток из всех потоков пропорционально значениям потоков
-            #     excess = flows_sum - self._result[step][st_i]
-            #     flow_values = flow_values - flow_values / flows_sum * excess
-
             self._flows_values[self._outputs[:, st_i]] = flow_values
 
         increase = 0
         for fv, tg in zip(self._flows_values, self._targets):
             increase += multinomial(fv, tg).rvs()[0]
         changes = increase - self._flows_values @ self._outputs
-
-        # old way
-        # changes = self._flows_values @ self._targets - self._flows_values @ self._outputs
 
         self._result[step] += changes
 
@@ -500,11 +488,6 @@ class EpidemicModel:
         return flows
 
     def _get_full_df(self) -> pd.DataFrame:
-        a = self._get_result_df()
-        b = self._get_conf_df()
-        c = self._get_flows_df()
-        d = self._get_conf_flows_df()
-        e = self._get_factors_df()
         return pd.concat([self._get_result_df(), self._get_conf_df(), self._get_flows_df(), self._get_conf_flows_df(),
                           self._get_factors_df()], axis=1)
 
