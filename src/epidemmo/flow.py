@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Callable, TypeAlias, Union
+from typing import Callable, TypeAlias, Union, Literal
 from numpy.typing import NDArray
 
 from .stage import Stage
@@ -19,14 +19,8 @@ class FlowError(Exception):
 class Flow:
     _accuracy = 0.00001
 
-    def _get_factor_latex_repr(self, current_stage: Stage, start: Stage, content: str) -> str:
-        if content == 'end':
-            return f'v_{{{start.name[0].lower()}{current_stage.name[0].lower()}}}'
-        else:
-            return f'e_{{{current_stage.name[0].lower()},{self._short_name.lower()}}}'
-
     def _prepare_factors_dict(self, factors_data: dict[Stage, Factor | factorValue],
-                              content: str, start: Stage) -> dict[Stage, Factor]:
+                              content: Literal['end', 'inducing']) -> dict[Stage, Factor]:
         new_factors = {}
         for stage, factor in factors_data.items():
             if isinstance(factor, Factor):
@@ -34,10 +28,7 @@ class Flow:
             else:
                 factor_name = f'{content[:3]}[{stage.name[0]}]-{self}'
                 factor = Factor(factor_name, factor)
-
-                factor_repr = self._get_factor_latex_repr(stage, start, content)
-
-                factor.set_latex_repr(factor_repr)
+                factor.set_factor_type(content)
                 new_factors[stage] = factor
 
         return new_factors
@@ -47,19 +38,18 @@ class Flow:
             return factor_data
         else:
             factor = Factor(f'factor-{self}', factor_data)
-            factor.set_latex_repr(f'v_{{{self._short_name}}}')
+            factor.set_factor_type('main')
             return factor
 
     def __init__(self, start: Stage, end: stageFactorDict, flow_factor: anyFactor,
                  inducing: stageFactorDict, *, index: int) -> None:
-
         self._name, self._full_name = self._generate_names(start.name, [e.name for e in end.keys()],
                                                            [i.name for i in inducing.keys()])
         self._index = index
         self._short_name = start.name + ''.join(e.name for e in end.keys())
-        end_dict = self._prepare_factors_dict(end, 'end', start)
+        end_dict = self._prepare_factors_dict(end, 'end')
         flow_factor = self._prepare_flow_factor(flow_factor)
-        ind_dict = self._prepare_factors_dict(inducing, 'inducing', start)
+        ind_dict = self._prepare_factors_dict(inducing, 'inducing')
 
         self._relativity_factors: bool = False
 

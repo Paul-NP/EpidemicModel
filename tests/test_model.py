@@ -11,7 +11,7 @@ from epidemmo.standard import Standard
 
 @pytest.fixture()
 def seirds_latex_full_relative() -> str:
-    return '\\begin{equation}\\label{eq:SEIRDS_full}\n    \\begin{cases}\n        \\frac{dS}{dt} = R \\cdot \\sigma - S \\cdot (1 - (1 - \\frac{\\beta}{N})^{I})\\\\\n        \\frac{dE}{dt} = S \\cdot (1 - (1 - \\frac{\\beta}{N})^{I}) - E \\cdot \\alpha\\\\\n        \\frac{dI}{dt} = E \\cdot \\alpha - I \\cdot \\gamma\\\\\n        \\frac{dR}{dt} = I \\cdot \\gamma \\cdot (1-\\delta) - R \\cdot \\sigma\\\\\n        \\frac{dD}{dt} = I \\cdot \\gamma \\cdot \\delta\\\\\n    \\end{cases}\n\\end{equation}\n'
+    return '\\begin{equation}\\label{eq:SEIRDS_full}\n  \\begin{cases}\n    \\frac{dS}{dt} = R \\cdot \\sigma - S \\cdot (1 - (1 - \\frac{\\beta}{N})^{I})\\\\\n    \\frac{dE}{dt} = S \\cdot (1 - (1 - \\frac{\\beta}{N})^{I}) - E \\cdot \\alpha\\\\\n    \\frac{dI}{dt} = E \\cdot \\alpha - I \\cdot \\gamma\\\\\n    \\frac{dR}{dt} = I \\cdot \\gamma \\cdot (1-\\delta) - R \\cdot \\sigma\\\\\n    \\frac{dD}{dt} = I \\cdot \\gamma \\cdot \\delta\\\\\n  \\end{cases}\n\\end{equation}\n'
 
 
 @pytest.fixture()
