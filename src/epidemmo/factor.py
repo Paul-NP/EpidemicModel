@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Callable, Optional, Any, Sequence
+from typing import Callable, Optional, Any, Sequence, Literal
 from types import FunctionType
 
 import numpy as np
@@ -14,6 +14,9 @@ class Factor:
     __MIN_NAME_LEN: int = 1
     __MAX_NAME_LEN: int = 100
 
+    __LATEX_RULE: dict[str, str] = {'end': 'k', 'inducing': 'e', 'main': 'v'}
+    __LATEX_COUNT: dict[str, int] = {'end': 0, 'inducing': 0, 'main': 0}
+
     @classmethod
     def __check_name(cls, name: str) -> None:
         if not isinstance(name, str):
@@ -24,6 +27,10 @@ class Factor:
             raise FactorError(f'The factor name "{name}" has an invalid length. Valid range '
                               f'[{cls.__MIN_NAME_LEN}, {cls.__MAX_NAME_LEN}]')
 
+    @classmethod
+    def reset_latex_numeration(cls) -> None:
+        cls.__LATEX_COUNT.update({'end': 0, 'inducing': 0, 'main': 0})
+
     def __init__(self, name: str, value: int | float | Callable[[int], float] | Sequence[int | float]) -> None:
         self.__check_name(name)
 
@@ -33,6 +40,8 @@ class Factor:
         self._array: Optional[NDArray] = None
 
         self._latex_repr: Optional[str] = None
+        self._factor_type: Optional[Literal['end', 'inducing', 'main']] = None
+        self._have_auto_name: bool = False
 
         self._update_func: Callable = self._update_static
 
@@ -40,6 +49,13 @@ class Factor:
 
         self._connected_matrix: list[NDArray] = []
         self._value_pos_in_matrix: list[int | tuple[int, int]] = []
+
+    def set_factor_type(self, factor_type: Literal['end', 'inducing', 'main']) -> None:
+        if self._factor_type is not None:
+            raise FactorError('The factor type already set')
+        if factor_type not in ['end', 'inducing', 'main']:
+            raise FactorError('The factor type must be "end", "inducing" or "main"')
+        self._factor_type = factor_type
 
     def connect_matrix(self, matrix: NDArray, value_pos_in_matrix: int | tuple[int, int]) -> None:
         self._connected_matrix.append(matrix)
@@ -65,7 +81,7 @@ class Factor:
                 self._func = None
                 self._update_func = self._update_array
             case _:
-                raise FactorError('invalid value for Factor, value can be int | float | Callable[[int], float]')
+                raise FactorError('invalid value for Factor, value can be int | float | Callable[[int], float] | Sequence[int | float]')
 
     def get_fvalue(self) -> Callable[[int], float] | float | NDArray:
         if self._func is not None:
@@ -126,6 +142,10 @@ class Factor:
     def name(self) -> str:
         return self._name
 
+    @property
+    def have_auto_name(self) -> bool:
+        return self._have_auto_name
+
     def __str__(self) -> str:
         return f'Factor({self._name})'
 
@@ -139,7 +159,12 @@ class Factor:
 
     def get_latex_repr(self) -> str:
         if self._latex_repr is None:
-            return self._name
+            if self._factor_type is None:
+                raise FactorError('The factor type is None and latex_repr is None')
+            Factor.__LATEX_COUNT[self._factor_type] += 1
+            latex_repr = f'{Factor.__LATEX_RULE[self._factor_type]}_{{{Factor.__LATEX_COUNT[self._factor_type]}}}'
+            self._have_auto_name = True
+            self.set_latex_repr(latex_repr)
         return self._latex_repr
 
     @staticmethod
