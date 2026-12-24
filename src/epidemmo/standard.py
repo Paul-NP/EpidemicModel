@@ -38,6 +38,20 @@ class Standard:
         return builder
 
     @staticmethod
+    def get_SEIRD_builder() -> ModelBuilder:
+        builder = ModelBuilder().add_stages(S=99, E=0, I=1, R=0, D=0)
+        builder.add_factor('beta', 0.5, latex_repr=r'\beta').add_factor('gamma', 0.2, latex_repr=r'\gamma')
+        builder.add_factor('delta', 0.2, latex_repr=r'\delta').add_factor('no_delta', 0.8, latex_repr=r'(1-\delta)')
+        builder.add_factor('alpha', 0.1, latex_repr=r'\alpha')
+
+        builder.add_flow('S', 'E', 'beta', 'I').add_flow('E', 'I', 'alpha')
+        builder.add_flow('I', {'R': 'no_delta', 'D': 'delta'}, 'gamma')
+
+        builder.set_model_name('SEIRD')
+        return builder
+
+
+    @staticmethod
     def get_SEIRDS_builder() -> ModelBuilder:
         builder = ModelBuilder().add_stages(S=99, E=0, I=1, R=0, D=0)
         builder.add_factor('beta', 0.5, latex_repr=r'\beta').add_factor('gamma', 0.2, latex_repr=r'\gamma')
