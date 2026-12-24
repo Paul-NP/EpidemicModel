@@ -1,0 +1,8 @@
+/.idea/
+/temp/
+/build/
+/dist/
+/venv310/
+/vevn314/
+main.py
+run_readme.py

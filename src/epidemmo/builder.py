@@ -55,9 +55,14 @@ class ModelBuilder:
         self._factors[name] = new_factor
         return self
 
-    def add_factors(self, **kwargs: factorValue) -> ModelBuilder:
-        for name, value in kwargs.items():
-            self.add_factor(name, value)
+    def add_factors(self, **kwargs: factorValue | tuple[factorValue, str]) -> ModelBuilder:
+
+        for name, full_value in kwargs.items():
+            if isinstance(full_value, tuple):
+                value, latex = full_value
+                self.add_factor(name, value, latex_repr=latex)
+            else:
+                self.add_factor(name, full_value)
         return self
 
     def add_flow(self, start: stageName, end: stageName | stageNameFactorDict,
