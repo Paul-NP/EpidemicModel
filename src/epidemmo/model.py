@@ -686,7 +686,7 @@ class EpidemicModel:
 
     @property
     def factors(self) -> list[dict[str, float]]:
-        return [{'name': fa.name, 'value': 'dynamic' if fa.is_dynamic else fa.value} for fa in self._factors]
+        return [{'name': fa.name, 'value': 'dynamic' if fa.is_dynamic else fa.value, 'latex': fa.get_latex_repr()} for fa in self._factors]
 
     @property
     def factors_dict(self) -> dict[str, float | str]:
@@ -711,10 +711,11 @@ class EpidemicModel:
         return list(self._flow_names)
 
     def get_latex(self, simplified: bool = False) -> str:
+        Factor.reset_latex_numeration()
         for fl in self._flows:
             fl.send_latex_terms(simplified)
 
-        tab = '    '
+        tab = '  '
         system_of_equations = f"\\begin{{equation}}\\label{{eq:{self._name}_{'classic' if simplified else 'full'}}}\n"
         system_of_equations += f'{tab}\\begin{{cases}}\n'
 
@@ -727,6 +728,12 @@ class EpidemicModel:
         for st in self._stages:
             st.clear_latex_terms()
 
+        if any(fa.have_auto_name for fa in self._factors):
+            system_of_equations += ('где $v_{i}$ - сгенерированные названия для коэффициентов потоков,\\\\\n'
+                                    '$k_{i}$ - сгенерированные названия для вероятностей целей,\\\\\n'
+                                    '$e_{i}$ - сгенерированные названия для коэффициентов влияния.\\\\\n')
+
+        Factor.reset_latex_numeration()
         return system_of_equations
 
     def _df_as_probability(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -938,5 +945,13 @@ class EpidemicModel:
             flow_colors = {self._flow_names[i]: cycle[i % len(cycle)] for i in range(len(self._flow_names))}
 
         return stage_colors, flow_colors
+    def get_factor_by_name(self, factor_name: str) -> Factor:
+        if not isinstance(factor_name, str):
+            raise ModelError('factor_name must be str')
+        factors = [f for f in self._factors if f.name == factor_name]
+        if not factors:
+            raise ModelError(f'factor_name "{factor_name}" not found')
+        return factors[0]
+
 
 
