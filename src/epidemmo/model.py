@@ -811,11 +811,11 @@ class EpidemicModel:
             peaks_df = None
 
         significance = (1 - self._cis_significance) * 100
-        colors, _ = self._get_color_schema()
+        colors = self._get_stage_colors(stage_names)
         ylabel = 'вероятность' if as_probability else 'количество индивидов'
         return self._plot(ax=ax, df=self._get_result_df(as_probability)[stage_names], conf_df=conf_df,
                           peaks_df=peaks_df, peaks_conf_df=peaks_conf_df,
-                          ylabel=ylabel, name=self._name, significance=significance, colors=colors)
+                          ylabel=ylabel, name='', significance=significance, colors=colors, linestyle='-')
 
     def plot_flows(self, *args, ax: plt.Axes = None,
                    draw_cis: bool = True) -> plt.Axes:
@@ -843,21 +843,20 @@ class EpidemicModel:
             conf_df = None
 
         significance = (1 - self._cis_significance) * 100
-        _, colors = self._get_color_schema()
+        colors = self._get_flow_colors(flow_names)
         return self._plot(ax=ax, df=self._get_flows_df()[flow_names], conf_df=conf_df, peaks_df=None, peaks_conf_df=None,
                           ylabel='интенсивность потока', name=f'потоки модели {self._name}', significance=significance,
-                          colors=colors)
+                          colors=colors, linestyle='-')
 
     def stack_plot(self, *args, ax: plt.Axes = None) -> plt.Axes:
         ax = self._prepare_plot_args(ax, True, True)
-        colors, _ = self._get_color_schema()
 
         stage_names = [s for s in args if s in self._stage_names]
+        colors = self._get_stage_colors(stage_names)
         if not stage_names:
             stage_names = list(self._stage_names)
         result_df = self._get_result_df(as_probability=True)
-        ax.stackplot(result_df.index, *result_df[stage_names].to_numpy().T,
-                     colors=[colors[s] for s in stage_names], labels=[f'Прогноз «{s}»' for s in stage_names])
+        ax.stackplot(result_df.index, *result_df[stage_names].to_numpy().T, labels=[f'Прогноз «{s}»' for s in stage_names])
 
         # ax.set_title(self._name)
         ax.set_ylabel('вероятность')
@@ -869,9 +868,10 @@ class EpidemicModel:
     @staticmethod
     def _plot(*, ax: Optional[plt.Axes], df: pd.DataFrame, conf_df: Optional[pd.DataFrame],
               peaks_df: Optional[pd.DataFrame], peaks_conf_df: Optional[pd.DataFrame],
-              ylabel: str, name: str, significance: float, colors: dict) -> plt.Axes:
+              ylabel: str, name: str, significance: float, colors: dict, linestyle: str) -> plt.Axes:
 
-        labels = {sname: f'Прогноз «{sname}»,' for sname in df.columns}
+        # labels = {sname: f'Прогноз «{name}{sname}»,' for sname in df.columns}
+        labels = {sname: f'«{sname}»' for sname in df.columns}
 
         if conf_df is not None:
             for stage in df.columns:
@@ -891,10 +891,9 @@ class EpidemicModel:
                     ax.hlines(y, x[0], x[1], color=colors[stage], linestyle='--', alpha=0.8)
 
         for sname in df.columns:
-            p = ax.plot(df[sname], label=labels[sname].strip().strip(','), color=colors[sname])
+            p = ax.plot(df[sname], label=labels[sname].strip().strip(','), color=colors.get(sname), linestyle=linestyle)
 
-        # ax.set_title(name)
-        ax.set_xlabel('Время')
+        ax.set_xlabel('время')
         ax.set_ylabel(ylabel)
         ax.grid()
         ax.legend()
@@ -940,38 +939,33 @@ class EpidemicModel:
         temp = results.reshape(nums, -1, self._delta, cols)
         return temp.sum(axis=2)
 
-    def _get_color_schema(self):
+    @staticmethod
+    def _get_stage_colors(stage_names: list[str]) -> dict[str, str]:
         standard_stages = {'S', 'I', 'R', 'E', 'D'}
+
+        if set(stage_names).issubset(standard_stages):
+            stage_colors = {'S': '#3914AF', 'E': '#FFD300', 'I': '#FF0000', 'R': '#00CC00', 'D': '#535353'}
+        else:
+            cycle = plt.rcParams['axes.prop_cycle'].by_key()['color']
+            stage_colors = {stage_names[i]: cycle[i % len(cycle)] for i in range(len(stage_names))}
+
+        return stage_colors
+
+    @staticmethod
+    def _get_flow_colors(flow_names: list[str]) -> dict[str, str]:
         standard_flows = {'Flow(S>I)', 'Flow(S>E)', 'Flow(E>I)', 'Flow(I>R)', 'Flow(I>D)',
                           'Flow(I>R,D)', 'Flow(I>D,R)', 'Flow(R>S)'}
-        '''
-        S	#3914AF
-        E	#FFD300
-        I	#FF0000
-        R	#00CC00
-        D	#535353
 
-        Flow(S>I)	#FF0000
-        Flow(S>E)	#FFD300
-        Flow(E>I)	#FF0000
-        Flow(I>R)	#00CC00
-        Flow(I>D)	#535353
-        Flow(I>R,D)	#00CC00
-        Flow(I>D,R)	#00CC00
-        Flow(R>S)	#3914AF
-        '''
-
-        if set(self.stage_names).issubset(standard_stages) and set(self.flow_names).issubset(standard_flows):
-            stage_colors = {'S': '#3914AF', 'E': '#FFD300', 'I': '#FF0000', 'R': '#00CC00', 'D': '#535353'}
+        if set(flow_names).issubset(standard_flows):
             flow_colors = {'Flow(S>I)': '#FF0000', 'Flow(S>E)': '#FFD300', 'Flow(E>I)': '#FF0000',
                            'Flow(I>R)': '#00CC00', 'Flow(I>D)': '#535353', 'Flow(I>R,D)': '#00CC00',
                            'Flow(I>D,R)': '#00CC00', 'Flow(R>S)': '#3914AF'}
         else:
             cycle = plt.rcParams['axes.prop_cycle'].by_key()['color']
-            stage_colors = {self._stage_names[i]: cycle[i % len(cycle)] for i in range(len(self._stage_names))}
-            flow_colors = {self._flow_names[i]: cycle[i % len(cycle)] for i in range(len(self._flow_names))}
+            flow_colors = {flow_names[i]: cycle[i % len(cycle)] for i in range(len(flow_names))}
 
-        return stage_colors, flow_colors
+        return flow_colors
+
     def get_factor_by_name(self, factor_name: str) -> Factor:
         if not isinstance(factor_name, str):
             raise ModelError('factor_name must be str')
