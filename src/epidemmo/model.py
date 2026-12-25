@@ -750,6 +750,33 @@ class EpidemicModel:
             raise ModelError('draw_peaks must be bool')
         return ax
 
+    def compare_plot(self, other: EpidemicModel, ax: Optional[plt.Axes] = None, as_probability: bool = False) -> plt.Axes:
+        """
+        Построение графика сравнения прогнозов двух моделей.
+        :param other: Вторая модель
+        :param ax: Axes на котором будет построен график.
+        :param as_probability: Построить ли график в виде вероятностей.
+        :return: Axes на котором будет построен график.
+        """
+        ax = self._prepare_plot_args(ax, False, False)
+        stage_names_1 = list(self._stage_names)
+        stage_names_2 = list(other._stage_names)
+        all_names = sorted(set(stage_names_1).union(set(stage_names_2)))
+
+        significance = (1 - self._cis_significance) * 100
+        colors = self._get_stage_colors(all_names)
+        ylabel = 'вероятность' if as_probability else 'количество индивидов'
+
+        self._plot(ax=ax, df=self._get_result_df(as_probability)[stage_names_1], conf_df=None,
+                   peaks_df=None, peaks_conf_df=None,
+                   ylabel=ylabel, name=f'{self._name}_', significance=significance, colors=colors, linestyle='-')
+        other._plot(ax=ax, df=other._get_result_df(as_probability)[stage_names_2], conf_df=None,
+                   peaks_df=None, peaks_conf_df=None,
+                   ylabel=ylabel, name=f'{other._name}_', significance=significance, colors=colors, linestyle='--')
+        ax.grid(True)
+        return ax
+
+
     def plot(self, *args, ax: Optional[plt.Axes] = None, as_probability: bool = False,
              draw_cis: bool = False, draw_peaks: bool = False) -> plt.Axes:
         """
