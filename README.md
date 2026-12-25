@@ -100,19 +100,19 @@ print(latex_str_simplified)
 
 ```latex
 \begin{equation}\label{eq:SIR_full}
-    \begin{cases}
-        \frac{dS}{dt} =  - S \cdot (1 - (1 - \frac{\beta}{N})^{I})\\
-        \frac{dI}{dt} = S \cdot (1 - (1 - \frac{\beta}{N})^{I}) - I \cdot \gamma\\
-        \frac{dR}{dt} = I \cdot \gamma\\
-    \end{cases}
+  \begin{cases}
+    \frac{dS}{dt} =  - S \cdot (1 - (1 - \frac{\beta}{N})^{I})\\
+    \frac{dI}{dt} = S \cdot (1 - (1 - \frac{\beta}{N})^{I}) - I \cdot \gamma\\
+    \frac{dR}{dt} = I \cdot \gamma\\
+  \end{cases}
 \end{equation}
 
 \begin{equation}\label{eq:SIR_classic}
-    \begin{cases}
-        \frac{dS}{dt} =  - \frac{S \cdot \beta \cdot I}{N}\\
-        \frac{dI}{dt} = \frac{S \cdot \beta \cdot I}{N} - I \cdot \gamma\\
-        \frac{dR}{dt} = I \cdot \gamma\\
-    \end{cases}
+  \begin{cases}
+    \frac{dS}{dt} =  - \frac{S \cdot \beta \cdot I}{N}\\
+    \frac{dI}{dt} = \frac{S \cdot \beta \cdot I}{N} - I \cdot \gamma\\
+    \frac{dR}{dt} = I \cdot \gamma\\
+  \end{cases}
 \end{equation}
 ``` 
 Для компиляции необходимо подключить пакет `amsmath` 

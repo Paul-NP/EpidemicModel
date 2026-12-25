@@ -4,5 +4,7 @@
 /dist/
 /venv310/
 /vevn314/
+/venv315/
 main.py
 run_readme.py
+requirements.txt

@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = 'epidemmo'
-version = '0.2.2'
+version = '0.2.3'
 readme = 'readme.md'
 requires-python = '>=3.10'
 authors = [{name='Podzolkov Pavel', email='ppodzolkoff@gmail.com'}]
-description = "A package for compartmental epidemic modelling"
+description = "A package for modeling the progression and spread of various diseases"
 dependencies = ["numpy", "pandas", "scipy", "prettytable", "scikit-learn", "matplotlib"]
 classifiers = ["Programming Language :: Python :: 3",
                "License :: OSI Approved :: MIT License",
