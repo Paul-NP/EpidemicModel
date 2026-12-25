@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Optional, Callable
+from typing import Optional, Callable, Literal
 
 import numpy as np
 
@@ -73,6 +73,8 @@ class EpidemicModel:
 
         self._relativity_factors: bool = False
         self.set_relativity_factors(relativity_factors)
+
+        self._correct_p: Callable = self._independent_correct_p
 
     @property
     def population_size(self) -> int:
@@ -902,7 +904,7 @@ class EpidemicModel:
 
 
     @staticmethod
-    def _correct_p(probs: np.ndarray) -> np.ndarray:
+    def _independent_correct_p(probs: np.ndarray) -> np.ndarray:
         # return probs
         # матрица случившихся событий
         happened_matrix = np.array(list(product([0, 1], repeat=len(probs))), dtype=np.bool_)
@@ -922,6 +924,36 @@ class EpidemicModel:
         for i in range(len(probs)):
             new_probs[i] = full_probs[happened_matrix[:, i]].sum()
         return new_probs
+        # return probs[:]
+
+    @staticmethod
+    def _cascade_correct_p(probs: np.ndarray) -> np.ndarray:
+        n_probab = 1 - probs
+
+        new_probab = np.zeros_like(probs)
+        for i in range(len(probs)):
+            new_p = probs[i] * n_probab[i + 1:].prod()
+            new_probab[i] = new_p
+
+        return new_probab
+
+    @staticmethod
+    def _not_correct_p(probs: np.ndarray) -> np.ndarray:
+        return probs[:]
+
+    def set_probability_correction_method(self, method: Literal['independent',  'cascade', 'not']):
+        """
+        Метод преобразования вероятностей потоков выходящих из одного состояния.
+        1) independent - для независимых событий, которые теперь становятся взаимоисключающими (несовместными);
+        2) cascade - для событий, при совместном выпадении которых одно более значимое (переходы должны быть перечислены от менее значимых к более значимым);
+        3) not - не изменять вероятности.
+        :param method: 'independent', 'cascade', 'not'
+        """
+        methods = {'independent': self._independent_correct_p, 'cascade': self._cascade_correct_p, 'not': self._not_correct_p}
+        if method in methods:
+            self._correct_p = methods[method]
+        else:
+            raise ModelError(f'Unknown probability correction method: {method}, must be one of: {list(methods.keys())}')
 
     def _first_by_delta(self, result: np.ndarray):
         return result[::self._delta, :]
