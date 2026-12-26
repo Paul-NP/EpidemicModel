@@ -39,6 +39,12 @@ def slhrd_result10() -> list[float]:
     result = [99.0, 98.6, 98.09, 97.44, 96.59, 95.52, 94.15, 92.44, 90.29, 87.65, 1.0, 1.22, 1.5, 1.88, 2.37, 2.99, 3.78, 4.78, 6.01, 7.53, 0.0, 0.08, 0.17, 0.29, 0.43, 0.6, 0.81, 1.07, 1.4, 1.78, 0.0, 0.1, 0.23, 0.39, 0.59, 0.85, 1.19, 1.62, 2.16, 2.84, 0.0, 0.0, 0.0, 0.01, 0.02, 0.04, 0.06, 0.1, 0.14, 0.19]
     return result
 
+@pytest.fixture()
+def simple_chronic() -> list[float]:
+    # три стадии (1, 0, 0) с разветвлением из первой на две другие с весами 0.4 и 0.3 (2 разных перехода без преобразования вероятностей)
+    result = [1.0, 0.3, 0.09, 0.027, 0.0081, 0.00243, 0.0, 0.4, 0.52, 0.556, 0.5668, 0.57004, 0.0, 0.3, 0.39, 0.417, 0.4251, 0.42753]
+    return result
+
 
 def test_sir(sir_result10):
     builder = ModelBuilder()
@@ -153,4 +159,13 @@ def test_confidence_interval():
     up = model.confidence_df[[('S', 'upper'), ('I', 'upper'), ('R', 'upper')]].to_numpy()
     res = model.result_df[['S', 'I', 'R']].to_numpy()
     assert np.logical_and(res >= low, res <= up).all()
+
+def test_simple_chronic(simple_chronic):
+
+    builder = ModelBuilder()
+    model = builder.add_stages(A=1, B=0, C=0).add_flow('A', 'B', 0.4).add_flow('A', 'C', 0.3).build()
+    model.set_probability_correction_method('not')
+    result = model.start(6).to_numpy().round(5).T.ravel().tolist()
+    assert result == pytest.approx(simple_chronic, abs=0.0001)
+
 
