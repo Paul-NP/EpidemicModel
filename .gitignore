@@ -8,3 +8,7 @@
 main.py
 run_readme.py
 requirements.txt
+frontend/dist/
+src/epidemmo/web/static/
+frontend/node_modules/
+frontend/.vite

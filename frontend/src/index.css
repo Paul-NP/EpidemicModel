@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Переопределения React Flow */
+.react-flow__node {
+  border-radius: 8px;
+  font-family: 'Inter', sans-serif;
+}
+
+.react-flow__edge-path {
+  stroke-width: 2;
+}
+
+.react-flow__handle {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  border-color: white;
+}
+
+/* Запрет выделения текста на холсте */
+.react-flow__pane {
+  cursor: default;
+}
